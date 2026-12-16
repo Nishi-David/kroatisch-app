@@ -82,6 +82,9 @@
   <p class="hinweis">Tippe auf „Sprechen“ und sag den Testsatz. Das prüft nur, ob man dich <b>versteht</b> – nicht, wie gut dein Akzent ist.</p>
   <div id="erkennungInfo"></div>
   <button class="btn gruen" id="sprechen">🎤 Sprechen</button>
+  <p class="hinweis" id="srStatus"></p>
+  <button class="btn hell" id="sprechenDe">🇩🇪 Gegentest: auf Deutsch sprechen</button>
+  <p class="hinweis">Gegentest: Sag einen beliebigen deutschen Satz. Klappt Deutsch, aber Kroatisch nicht, liegt es an der Sprache, nicht am Mikrofon.</p>
   <p class="hinweis">Erkannt:</p>
   <p class="erkannt" id="erkannt">–</p>
   <div id="woerter"></div>
@@ -119,7 +122,7 @@ const SAETZE = [
   ["Hvala lijepa, vidimo se sutra.", "Vielen Dank, wir sehen uns morgen."],
   ["Čaša, kuća, šešir, žaba, đak, džep.", "Glas, Haus, Hut, Frosch, Schüler, Tasche (Lauttest)"],
 ];
-const log = { stimmen: [], erkennung: [], aufnahme: [], fehler: [] };
+const log = { stimmen: [], erkennung: [], aufnahme: [], fehler: [], srEreignisse: [], tts: "" };
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 window.addEventListener("error", e => {
   log.fehler.push("Skript: " + e.message);
@@ -171,16 +174,24 @@ function ladeStimmen() {
 if ("speechSynthesis" in window) { ladeStimmen(); speechSynthesis.onvoiceschanged = ladeStimmen; setTimeout(ladeStimmen, 800); }
 else ladeStimmen();
 
-function sprich(text, rate) {
-  return new Promise(res => {
-    if (!("speechSynthesis" in window)) return res();
+let aktuelleU = null; // Referenz halten, sonst bricht iOS manchmal ab
+async function sprich(text, rate) {
+  if (!("speechSynthesis" in window)) return;
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
     speechSynthesis.cancel();
+    await new Promise(r => setTimeout(r, 300));
+  }
+  return new Promise(res => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "hr-HR"; u.rate = rate;
     const wahl = $("stimmenwahl").value;
     if (wahl !== "std" && stimmen[wahl]) u.voice = stimmen[wahl];
-    u.onend = res; u.onerror = e => { log.fehler.push("TTS: " + e.error); res(); };
+    u.onstart = () => log.tts = "gestartet";
+    u.onend = () => { log.tts = "fertig gesprochen"; aktualisiereBericht(); res(); };
+    u.onerror = e => { log.fehler.push("TTS: " + e.error); aktualisiereBericht(); res(); };
+    aktuelleU = u;
     speechSynthesis.speak(u);
+    if (speechSynthesis.paused) speechSynthesis.resume();
   });
 }
 $("vorlesen").onclick = () => sprich(satz(), 0.9);
@@ -199,37 +210,56 @@ const FEHLER = {
   "aborted": "Abgebrochen.",
 };
 if (!SR) $("erkennungInfo").innerHTML = box("fehler", "❌ Dieser Browser hat keine Spracherkennung. Auf dem iPhone bitte Safari verwenden.");
-let erkennt = false;
-$("sprechen").onclick = () => {
+let erkenner = null, zeitgrenze = null;
+const status = t => { $("srStatus").textContent = t; log.srEreignisse.push(t); };
+function knopfZurueck() {
+  erkenner = null; clearTimeout(zeitgrenze);
+  $("sprechen").textContent = "🎤 Sprechen"; $("sprechen").classList.remove("aufnahme-an");
+  $("sprechenDe").disabled = false;
+}
+function starteErkennung(sprache) {
   if (!SR) return;
-  if (erkennt) return;
-  const r = new SR();
-  r.lang = "hr-HR"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
-  erkennt = true; $("sprechen").textContent = "👂 Ich höre zu …"; $("sprechen").classList.add("aufnahme-an");
-  $("erkennungInfo").innerHTML = "";
-  let endgueltig = false;
+  if (erkenner) { status("gestoppt (von dir)"); try { erkenner.stop(); } catch {} setTimeout(() => { if (erkenner) { try { erkenner.abort(); } catch {} log.erkennung.push({ ergebnis: "hing fest, von dir gestoppt", ereignisse: log.srEreignisse.join(" → ") }); aktualisiereBericht(); knopfZurueck(); } }, 1500); return; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  log.srEreignisse = [];
+  const r = new SR(); erkenner = r;
+  r.lang = sprache; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+  $("sprechen").textContent = "⏹ Stopp"; $("sprechen").classList.add("aufnahme-an");
+  $("sprechenDe").disabled = true;
+  $("erkennungInfo").innerHTML = ""; $("erkannt").textContent = "–"; $("woerter").innerHTML = "";
+  status("Starte (" + sprache + ") …");
+  let letzter = "", endgueltig = false;
+  ["start", "audiostart", "soundstart", "speechstart", "speechend", "soundend", "audioend", "nomatch"].forEach(ev => r["on" + ev] = () => status(ev));
   r.onresult = e => {
     const res = e.results[e.results.length - 1];
-    $("erkannt").textContent = res[0].transcript;
+    letzter = res[0].transcript; $("erkannt").textContent = letzter;
+    status("result" + (res.isFinal ? " (final)" : ""));
     if (res.isFinal) {
       endgueltig = true;
       const alts = Array.from(res).map(a => a.transcript);
       $("alternativen").textContent = alts.length > 1 ? "Andere Möglichkeiten: " + alts.slice(1).join(" · ") : "";
-      vergleiche(alts);
-      log.erkennung.push({ ziel: satz(), erkannt: alts, sicherheit: res[0].confidence });
+      if (sprache === "hr-HR") vergleiche(alts);
+      log.erkennung.push({ sprache, ziel: satz(), erkannt: alts, sicherheit: res[0].confidence });
       aktualisiereBericht();
     }
   };
   r.onerror = e => {
+    status("error: " + e.error);
     $("erkennungInfo").innerHTML = box("fehler", "❌ " + (FEHLER[e.error] || e.error));
-    log.fehler.push("Erkennung: " + e.error); aktualisiereBericht();
+    log.fehler.push("Erkennung " + sprache + ": " + e.error); aktualisiereBericht();
   };
   r.onend = () => {
-    erkennt = false; $("sprechen").textContent = "🎤 Sprechen"; $("sprechen").classList.remove("aufnahme-an");
-    if (!endgueltig && $("erkannt").textContent !== "–") { vergleiche([$("erkannt").textContent]); log.erkennung.push({ ziel: satz(), erkannt: [$("erkannt").textContent], nurZwischenergebnis: true }); aktualisiereBericht(); }
+    status("end");
+    if (!endgueltig && letzter) { if (sprache === "hr-HR") vergleiche([letzter]); log.erkennung.push({ sprache, ziel: satz(), erkannt: [letzter], nurZwischenergebnis: true }); }
+    if (!endgueltig && !letzter) log.erkennung.push({ sprache, ergebnis: "nichts erkannt", ereignisse: log.srEreignisse.join(" → ") });
+    aktualisiereBericht(); knopfZurueck();
   };
-  try { r.start(); } catch (err) { erkennt = false; log.fehler.push("start: " + err.message); }
-};
+  // Sicherheitsnetz: nach 10 s automatisch stoppen
+  zeitgrenze = setTimeout(() => { if (erkenner === r) { status("Zeitgrenze erreicht – stoppe"); try { r.stop(); } catch {} setTimeout(() => { if (erkenner === r) { try { r.abort(); } catch {} log.erkennung.push({ sprache, ergebnis: "hing fest", ereignisse: log.srEreignisse.join(" → ") }); aktualisiereBericht(); knopfZurueck(); } }, 2000); } }, 10000);
+  try { r.start(); } catch (err) { status("start-Fehler: " + err.message); log.fehler.push("start: " + err.message); knopfZurueck(); }
+}
+$("sprechen").onclick = () => starteErkennung("hr-HR");
+$("sprechenDe").onclick = () => starteErkennung("de-DE");
 function vergleiche(alts) {
   const gehoert = new Set(alts.flatMap(a => norm(a).split(/\s+/)).map(ohneZeichen));
   const ziel = satz().split(/\s+/);
@@ -277,7 +307,7 @@ function aktualisiereBericht() {
   $("bericht").value = JSON.stringify({
     geraet: navigator.userAgent, homescreenApp: standalone, https: window.isSecureContext,
     stimmenGesamt: log.stimmenGesamt, kroatischeStimmen: log.stimmen,
-    spracherkennungVorhanden: !!SR, erkennung: log.erkennung.slice(-6), aufnahme: log.aufnahme.slice(-1), fehler: log.fehler.slice(-6),
+    tts: log.tts, spracherkennungVorhanden: !!SR, erkennung: log.erkennung.slice(-6), aufnahme: log.aufnahme.slice(-1), fehler: log.fehler.slice(-6),
   }, null, 1);
 }
 bereit = true;
