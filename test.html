@@ -228,12 +228,18 @@ function starteErkennung(sprache) {
   $("sprechenDe").disabled = true;
   $("erkennungInfo").innerHTML = ""; $("erkannt").textContent = "–"; $("woerter").innerHTML = "";
   status("Starte (" + sprache + ") …");
-  let letzter = "", endgueltig = false;
+  let letzter = "", endgueltig = false, stille = null;
   ["start", "audiostart", "soundstart", "speechstart", "speechend", "soundend", "audioend", "nomatch"].forEach(ev => r["on" + ev] = () => status(ev));
   r.onresult = e => {
     const res = e.results[e.results.length - 1];
     letzter = res[0].transcript; $("erkannt").textContent = letzter;
     status("result" + (res.isFinal ? " (final)" : ""));
+    // iOS liefert oft nie ein Endergebnis: früh beenden
+    clearTimeout(stille);
+    if (!res.isFinal) {
+      if (sprache === "hr-HR" && vergleiche([letzter]) ) { status("alle Wörter erkannt – fertig"); try { r.stop(); } catch {} }
+      else stille = setTimeout(() => { status("1,5 s Stille – fertig"); try { r.stop(); } catch {} }, 1500);
+    }
     if (res.isFinal) {
       endgueltig = true;
       const alts = Array.from(res).map(a => a.transcript);
@@ -249,6 +255,7 @@ function starteErkennung(sprache) {
     log.fehler.push("Erkennung " + sprache + ": " + e.error); aktualisiereBericht();
   };
   r.onend = () => {
+    clearTimeout(stille);
     status("end");
     if (!endgueltig && letzter) { if (sprache === "hr-HR") vergleiche([letzter]); log.erkennung.push({ sprache, ziel: satz(), erkannt: [letzter], nurZwischenergebnis: true }); }
     if (!endgueltig && !letzter) log.erkennung.push({ sprache, ergebnis: "nichts erkannt", ereignisse: log.srEreignisse.join(" → ") });
@@ -263,10 +270,13 @@ $("sprechenDe").onclick = () => starteErkennung("de-DE");
 function vergleiche(alts) {
   const gehoert = new Set(alts.flatMap(a => norm(a).split(/\s+/)).map(ohneZeichen));
   const ziel = satz().split(/\s+/);
+  let alle = true;
   $("woerter").innerHTML = ziel.map(w => {
     const ok = gehoert.has(ohneZeichen(norm(w)));
+    if (!ok) alle = false;
     return `<span class="wort ${ok ? "ja" : "nein"}">${ok ? "✓" : "✗"} ${w}</span>`;
   }).join("");
+  return alle;
 }
 
 // ---------- Aufnahme ----------
