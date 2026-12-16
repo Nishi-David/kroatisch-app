@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kroatisch – Stimmen- und Mikrofon-Test</title>
+<style>
+  :root { --rot:#e8453c; --blau:#2b6fd6; --gruen:#2fb36d; --gelb:#ffc83d; --text:#1f2a37; --grau:#6b7684; --bg:#f6f8fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+  header { background:var(--blau); color:#fff; padding:calc(env(safe-area-inset-top) + 18px) 18px 18px; }
+  header h1 { margin:0; font-size:1.4rem; }
+  header p { margin:4px 0 0; opacity:.9; font-size:.95rem; }
+  main { padding:14px; max-width:640px; margin:0 auto; padding-bottom:60px; }
+  section { background:#fff; border-radius:18px; padding:16px; margin-bottom:16px; box-shadow:0 2px 0 #e3e8ef; }
+  h2 { margin:0 0 8px; font-size:1.15rem; }
+  .hinweis { font-size:.9rem; color:var(--grau); }
+  .box { border-radius:12px; padding:10px 12px; margin:10px 0; font-size:.95rem; }
+  .ok { background:#e6f7ee; color:#17663f; }
+  .warn { background:#fff5da; color:#7a5a00; }
+  .fehler { background:#fde8e7; color:#9b231c; }
+  button, select { font:inherit; }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:14px; margin:8px 0; font-size:1.05rem; font-weight:700; color:#fff; background:var(--blau); box-shadow:0 4px 0 #1d4f9c; }
+  .btn:active { transform:translateY(3px); box-shadow:0 1px 0 #1d4f9c; }
+  .btn.gruen { background:var(--gruen); box-shadow:0 4px 0 #1f8450; }
+  .btn.rot { background:var(--rot); box-shadow:0 4px 0 #a92e27; }
+  .btn.hell { background:#eef2f7; color:var(--text); box-shadow:0 4px 0 #d3dae4; }
+  .btn:disabled { opacity:.45; }
+  .reihe { display:flex; gap:8px; }
+  .reihe .btn { flex:1; }
+  select { width:100%; padding:12px; border-radius:12px; border:2px solid #d3dae4; background:#fff; margin:6px 0; }
+  .satz { font-size:1.3rem; font-weight:700; margin:6px 0 0; }
+  .de { color:var(--grau); font-size:.95rem; }
+  .wort { display:inline-block; padding:3px 8px; margin:3px; border-radius:8px; font-weight:700; font-size:1.1rem; }
+  .wort.ja { background:#d6f5e3; color:#17663f; }
+  .wort.nein { background:#fde8e7; color:#9b231c; }
+  .erkannt { font-size:1.15rem; min-height:1.5em; }
+  ol { padding-left:20px; } li { margin:4px 0; }
+  textarea { width:100%; min-height:120px; font-family:ui-monospace,monospace; font-size:.8rem; border-radius:12px; border:2px solid #d3dae4; padding:8px; }
+  .aufnahme-an { animation:puls 1s infinite; }
+  @keyframes puls { 50% { opacity:.6; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🇭🇷 Stimmen- &amp; Mikrofon-Test</h1>
+  <p>Teste hier, was dein Handy auf Kroatisch kann.</p>
+</header>
+<main>
+
+<section id="umgebung"></section>
+
+<section>
+  <h2>Testsatz wählen</h2>
+  <select id="satzwahl"></select>
+  <p class="satz" id="satzHr"></p>
+  <p class="de" id="satzDe"></p>
+</section>
+
+<section>
+  <h2>1 · Vorlesen (Sprachausgabe)</h2>
+  <p class="hinweis">Achte darauf, dass dein Handy nicht auf lautlos steht (Schalter/Aktionstaste).</p>
+  <div id="stimmenInfo"></div>
+  <label class="hinweis" for="stimmenwahl">Stimme:</label>
+  <select id="stimmenwahl"></select>
+  <div class="reihe">
+    <button class="btn" id="vorlesen">▶︎ Normal</button>
+    <button class="btn hell" id="langsam">🐢 Langsam</button>
+  </div>
+  <details class="hinweis">
+    <summary>Keine kroatische Stimme? So lädst du sie auf dem iPhone</summary>
+    <ol>
+      <li>Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen</li>
+      <li>„Kroatisch“ antippen → „Lana“ wählen. Gibt es eine „Erweitert“- oder „Premium“-Version, diese laden (klingt besser).</li>
+      <li>Safari ganz schließen (von unten wischen, Safari wegschieben) und diese Seite neu öffnen.</li>
+    </ol>
+  </details>
+</section>
+
+<section>
+  <h2>2 · Sprechen (Spracherkennung)</h2>
+  <p class="hinweis">Tippe auf „Sprechen“ und sag den Testsatz. Das prüft nur, ob man dich <b>versteht</b> – nicht, wie gut dein Akzent ist.</p>
+  <div id="erkennungInfo"></div>
+  <button class="btn gruen" id="sprechen">🎤 Sprechen</button>
+  <p class="hinweis">Erkannt:</p>
+  <p class="erkannt" id="erkannt">–</p>
+  <div id="woerter"></div>
+  <p class="hinweis" id="alternativen"></p>
+</section>
+
+<section>
+  <h2>3 · Eigene Aufnahme vergleichen</h2>
+  <p class="hinweis">Nimm dich auf, hör dich an und vergleiche mit der Sprachausgabe.</p>
+  <div id="aufnahmeInfo"></div>
+  <button class="btn rot" id="aufnehmen">⏺ Aufnahme starten</button>
+  <div class="reihe">
+    <button class="btn hell" id="abspielen" disabled>▶︎ Meine Aufnahme</button>
+    <button class="btn hell" id="vergleich">▶︎ Original</button>
+  </div>
+  <button class="btn hell" id="beides" disabled>🔁 Original, dann ich</button>
+</section>
+
+<section>
+  <h2>4 · Ergebnis an Claude schicken</h2>
+  <p class="hinweis">Nach dem Testen: Bericht kopieren und im Chat einfügen. Schreib dazu, wie die Stimme klang (gut / roboterhaft / falscher Akzent).</p>
+  <button class="btn" id="kopieren">📋 Bericht kopieren</button>
+  <textarea id="bericht" readonly></textarea>
+</section>
+
+</main>
+
+<script>
+"use strict";
+const SAETZE = [
+  ["Dobar dan!", "Guten Tag!"],
+  ["Bok, kako si?", "Hallo, wie geht's dir?"],
+  ["Drago mi je.", "Freut mich."],
+  ["Ja sam iz Njemačke.", "Ich bin aus Deutschland."],
+  ["Hvala lijepa, vidimo se sutra.", "Vielen Dank, wir sehen uns morgen."],
+  ["Čaša, kuća, šešir, žaba, đak, džep.", "Glas, Haus, Hut, Frosch, Schüler, Tasche (Lauttest)"],
+];
+const log = { stimmen: [], erkennung: [], aufnahme: [], fehler: [] };
+const $ = id => document.getElementById(id);
+const box = (art, html) => `<div class="box ${art}">${html}</div>`;
+const satz = () => SAETZE[$("satzwahl").value][0];
+
+// ---------- Umgebung ----------
+const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const istIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+(function umgebung() {
+  let h = "<h2>Dein Gerät</h2>";
+  h += window.isSecureContext ? box("ok", "✅ Sichere Verbindung (HTTPS) – Mikrofon ist erlaubt.") : box("fehler", "❌ Keine HTTPS-Verbindung – Mikrofon funktioniert so nicht.");
+  if (standalone) h += box("warn", "⚠️ Du nutzt die Seite als Homescreen-App. Auf dem iPhone klappt die Spracherkennung dort oft nicht. Teste bitte auch direkt in Safari.");
+  else if (istIOS) h += box("ok", "✅ Geöffnet in Safari (empfohlen für den Test).");
+  $("umgebung").innerHTML = h;
+})();
+
+// ---------- Satzwahl ----------
+SAETZE.forEach(([hr], i) => $("satzwahl").add(new Option(hr, i)));
+function zeigeSatz() { const [hr, de] = SAETZE[$("satzwahl").value]; $("satzHr").textContent = hr; $("satzDe").textContent = de; $("woerter").innerHTML = ""; $("erkannt").textContent = "–"; $("alternativen").textContent = ""; }
+$("satzwahl").onchange = zeigeSatz; zeigeSatz();
+
+// ---------- Sprachausgabe ----------
+let stimmen = [];
+const passend = v => /^(hr|bs|sr)[-_]/i.test(v.lang) || /croat|hrvat/i.test(v.name);
+function ladeStimmen() {
+  if (!("speechSynthesis" in window)) { $("stimmenInfo").innerHTML = box("fehler", "❌ Dein Browser hat keine Sprachausgabe."); return; }
+  const alle = speechSynthesis.getVoices();
+  stimmen = alle.filter(passend).sort((a, b) => (b.lang.startsWith("hr") - a.lang.startsWith("hr")));
+  log.stimmen = alle.filter(passend).map(v => `${v.name} | ${v.lang} | lokal:${v.localService}`);
+  log.stimmenGesamt = alle.length;
+  const w = $("stimmenwahl"); w.innerHTML = "";
+  stimmen.forEach((v, i) => w.add(new Option(`${v.name} (${v.lang})`, i)));
+  w.add(new Option("Systemstandard mit lang=hr-HR", "std"));
+  const hr = stimmen.filter(v => v.lang.toLowerCase().startsWith("hr"));
+  $("stimmenInfo").innerHTML = hr.length
+    ? box("ok", `✅ ${hr.length} kroatische Stimme(n) gefunden: ${hr.map(v => v.name).join(", ")}`)
+    : box("warn", "⚠️ Keine kroatische Stimme gefunden. Probier trotzdem „Normal“ – und lade sonst „Lana“ (Anleitung unten).");
+  aktualisiereBericht();
+}
+if ("speechSynthesis" in window) { ladeStimmen(); speechSynthesis.onvoiceschanged = ladeStimmen; setTimeout(ladeStimmen, 800); }
+else ladeStimmen();
+
+function sprich(text, rate) {
+  return new Promise(res => {
+    if (!("speechSynthesis" in window)) return res();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "hr-HR"; u.rate = rate;
+    const wahl = $("stimmenwahl").value;
+    if (wahl !== "std" && stimmen[wahl]) u.voice = stimmen[wahl];
+    u.onend = res; u.onerror = e => { log.fehler.push("TTS: " + e.error); res(); };
+    speechSynthesis.speak(u);
+  });
+}
+$("vorlesen").onclick = () => sprich(satz(), 0.9);
+$("langsam").onclick = () => sprich(satz(), 0.55);
+
+// ---------- Spracherkennung ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const norm = s => s.toLowerCase().replace(/[.,!?;:"„“]/g, "").trim();
+const ohneZeichen = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
+const FEHLER = {
+  "not-allowed": "Mikrofon oder Spracherkennung nicht erlaubt. iPhone: Einstellungen → Safari → Mikrofon → „Erlauben“. Außerdem muss unter Einstellungen → Allgemein → Tastatur „Diktierfunktion“ an sein.",
+  "service-not-allowed": "Spracherkennung nicht erlaubt. iPhone: Einstellungen → Allgemein → Tastatur → „Diktierfunktion“ einschalten. In einer Homescreen-App blockiert iOS das oft – dann bitte in Safari öffnen.",
+  "no-speech": "Nichts gehört. Sprich etwas lauter oder näher am Handy.",
+  "network": "Keine Internetverbindung zur Spracherkennung.",
+  "language-not-supported": "Kroatisch wird von der Spracherkennung auf diesem Gerät nicht unterstützt.",
+  "audio-capture": "Kein Mikrofon gefunden oder es wird gerade von etwas anderem benutzt.",
+  "aborted": "Abgebrochen.",
+};
+if (!SR) $("erkennungInfo").innerHTML = box("fehler", "❌ Dieser Browser hat keine Spracherkennung. Auf dem iPhone bitte Safari verwenden.");
+let erkennt = false;
+$("sprechen").onclick = () => {
+  if (!SR) return;
+  if (erkennt) return;
+  const r = new SR();
+  r.lang = "hr-HR"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+  erkennt = true; $("sprechen").textContent = "👂 Ich höre zu …"; $("sprechen").classList.add("aufnahme-an");
+  $("erkennungInfo").innerHTML = "";
+  let endgueltig = false;
+  r.onresult = e => {
+    const res = e.results[e.results.length - 1];
+    $("erkannt").textContent = res[0].transcript;
+    if (res.isFinal) {
+      endgueltig = true;
+      const alts = Array.from(res).map(a => a.transcript);
+      $("alternativen").textContent = alts.length > 1 ? "Andere Möglichkeiten: " + alts.slice(1).join(" · ") : "";
+      vergleiche(alts);
+      log.erkennung.push({ ziel: satz(), erkannt: alts, sicherheit: res[0].confidence });
+      aktualisiereBericht();
+    }
+  };
+  r.onerror = e => {
+    $("erkennungInfo").innerHTML = box("fehler", "❌ " + (FEHLER[e.error] || e.error));
+    log.fehler.push("Erkennung: " + e.error); aktualisiereBericht();
+  };
+  r.onend = () => {
+    erkennt = false; $("sprechen").textContent = "🎤 Sprechen"; $("sprechen").classList.remove("aufnahme-an");
+    if (!endgueltig && $("erkannt").textContent !== "–") { vergleiche([$("erkannt").textContent]); log.erkennung.push({ ziel: satz(), erkannt: [$("erkannt").textContent], nurZwischenergebnis: true }); aktualisiereBericht(); }
+  };
+  try { r.start(); } catch (err) { erkennt = false; log.fehler.push("start: " + err.message); }
+};
+function vergleiche(alts) {
+  const gehoert = new Set(alts.flatMap(a => norm(a).split(/\s+/)).map(ohneZeichen));
+  const ziel = satz().split(/\s+/);
+  $("woerter").innerHTML = ziel.map(w => {
+    const ok = gehoert.has(ohneZeichen(norm(w)));
+    return `<span class="wort ${ok ? "ja" : "nein"}">${ok ? "✓" : "✗"} ${w}</span>`;
+  }).join("");
+}
+
+// ---------- Aufnahme ----------
+let rec = null, stuecke = [], audioUrl = null, stream = null;
+if (!window.MediaRecorder || !navigator.mediaDevices) { $("aufnahmeInfo").innerHTML = box("fehler", "❌ Aufnehmen wird von diesem Browser nicht unterstützt."); $("aufnehmen").disabled = true; }
+$("aufnehmen").onclick = async () => {
+  if (rec && rec.state === "recording") { rec.stop(); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const typ = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+    rec = new MediaRecorder(stream, typ ? { mimeType: typ } : {});
+    stuecke = [];
+    rec.ondataavailable = e => e.data.size && stuecke.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      audioUrl = URL.createObjectURL(new Blob(stuecke, { type: rec.mimeType }));
+      $("abspielen").disabled = false; $("beides").disabled = false;
+      $("aufnehmen").textContent = "⏺ Neu aufnehmen"; $("aufnehmen").classList.remove("aufnahme-an");
+      log.aufnahme.push("ok, Format " + rec.mimeType); aktualisiereBericht();
+    };
+    rec.start();
+    $("aufnehmen").textContent = "⏹ Aufnahme stoppen"; $("aufnehmen").classList.add("aufnahme-an");
+    $("aufnahmeInfo").innerHTML = "";
+  } catch (err) {
+    $("aufnahmeInfo").innerHTML = box("fehler", "❌ Kein Zugriff aufs Mikrofon: " + err.name + ". iPhone: Einstellungen → Safari → Mikrofon → „Erlauben“.");
+    log.fehler.push("Aufnahme: " + err.name); aktualisiereBericht();
+  }
+};
+const spieleAufnahme = () => new Promise(res => { const a = new Audio(audioUrl); a.onended = res; a.onerror = res; a.play().catch(res); });
+$("abspielen").onclick = spieleAufnahme;
+$("vergleich").onclick = () => sprich(satz(), 0.9);
+$("beides").onclick = async () => { await sprich(satz(), 0.9); await new Promise(r => setTimeout(r, 400)); await spieleAufnahme(); };
+
+// ---------- Bericht ----------
+function aktualisiereBericht() {
+  $("bericht").value = JSON.stringify({
+    geraet: navigator.userAgent, homescreenApp: standalone, https: window.isSecureContext,
+    stimmenGesamt: log.stimmenGesamt, kroatischeStimmen: log.stimmen,
+    spracherkennungVorhanden: !!SR, erkennung: log.erkennung.slice(-6), aufnahme: log.aufnahme.slice(-1), fehler: log.fehler.slice(-6),
+  }, null, 1);
+}
+aktualisiereBericht();
+$("kopieren").onclick = async () => {
+  aktualisiereBericht();
+  try { await navigator.clipboard.writeText($("bericht").value); $("kopieren").textContent = "✅ Kopiert!"; }
+  catch { $("bericht").select(); document.execCommand("copy"); $("kopieren").textContent = "✅ Kopiert (oder Text markieren)"; }
+  setTimeout(() => $("kopieren").textContent = "📋 Bericht kopieren", 2500);
+};
+</script>
+</body>
+</html>
