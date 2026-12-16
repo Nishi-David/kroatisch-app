@@ -78,6 +78,22 @@
 </section>
 
 <section>
+  <h2>1b · Bessere Stimmen (Audiodateien)</h2>
+  <p class="hinweis">Diese Stimmen sind vorab als Dateien erzeugt und klingen natürlicher als Lana. Welche gefällt dir (und deiner Lehrerin 😉) am besten?</p>
+  <select id="dateistimme">
+    <option value="gabrijela">Gabrijela – kroatisch, weiblich</option>
+    <option value="srecko">Srećko – kroatisch, männlich</option>
+    <option value="vesna">Vesna – bosnisch, weiblich</option>
+    <option value="goran">Goran – bosnisch, männlich</option>
+  </select>
+  <div class="reihe">
+    <button class="btn" id="dateiNormal">▶︎ Normal</button>
+    <button class="btn hell" id="dateiLangsam">🐢 Langsam</button>
+  </div>
+  <p class="hinweis">Bosnisch und Kroatisch werden fast gleich ausgesprochen; die bosnischen Stimmen lesen hier denselben kroatischen Text. Achte darauf, welcher Akzent näher an dem klingt, was du von deiner Freundin kennst.</p>
+</section>
+
+<section>
   <h2>2 · Sprechen (Spracherkennung)</h2>
   <p class="hinweis">Tippe auf „Sprechen“ und sag den Testsatz. Das prüft nur, ob man dich <b>versteht</b> – nicht, wie gut dein Akzent ist.</p>
   <div id="erkennungInfo"></div>
@@ -194,6 +210,15 @@ async function sprich(text, rate) {
     if (speechSynthesis.paused) speechSynthesis.resume();
   });
 }
+let dateiAudio = null;
+function spieleDatei(tempo) {
+  if (dateiAudio) dateiAudio.pause();
+  dateiAudio = new Audio(`audio/proben/${$("dateistimme").value}-${$("satzwahl").value}-${tempo}.mp3`);
+  dateiAudio.play().catch(e => log.fehler.push("Datei: " + e.name));
+  log.dateistimme = $("dateistimme").value;
+}
+$("dateiNormal").onclick = () => spieleDatei("n");
+$("dateiLangsam").onclick = () => spieleDatei("l");
 $("vorlesen").onclick = () => sprich(satz(), 0.9);
 $("langsam").onclick = () => sprich(satz(), 0.55);
 

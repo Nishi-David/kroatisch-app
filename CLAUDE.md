@@ -6,7 +6,7 @@ Repository ist öffentlich: keine persönlichen Angaben in Dateien.
 ## Stand
 - Schritt 2: `test.html` – Stimmen-Test, Spracherkennung, Aufnahme-Vergleich. Getestet auf iPhone/Safari (iOS 27):
   - Spracherkennung hr-HR funktioniert in Safari (nicht im In-App-Browser). iOS liefert kein `isFinal` → früh stoppen, wenn alle Zielwörter erkannt oder 1,5 s keine neuen Ergebnisse.
-  - Sprachausgabe: nur „Lana“ compact/super-compact vorhanden. Vor `speak()` nur bei Bedarf `cancel()` + 300 ms warten (sonst „canceled“). Klangurteil offen.
+  - Sprachausgabe: Lana (compact) klingt roboterhaft → Audiodateien mit edge-tts (Stimmen hr-HR-Gabrijela/Srecko, bs-BA-Vesna/Goran). Erzeugen: `edge-tts --proxy "$HTTPS_PROXY" --voice … --rate=-35% …` mit `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt`. Hörproben in `audio/proben/`. Stimmwahl offen. Lana bleibt Notlösung für nicht vertonte Texte.
   - Aufnahme: MediaRecorder `audio/mp4` ok.
 - `index.html` leitet vorerst auf den Test weiter.
 
