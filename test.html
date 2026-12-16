@@ -120,7 +120,14 @@ const SAETZE = [
   ["Čaša, kuća, šešir, žaba, đak, džep.", "Glas, Haus, Hut, Frosch, Schüler, Tasche (Lauttest)"],
 ];
 const log = { stimmen: [], erkennung: [], aufnahme: [], fehler: [] };
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+window.addEventListener("error", e => {
+  log.fehler.push("Skript: " + e.message);
+  const u = document.getElementById("umgebung");
+  if (u) u.insertAdjacentHTML("beforeend", `<div class="box fehler">❌ Technischer Fehler: ${e.message}</div>`);
+});
 const $ = id => document.getElementById(id);
+let bereit = false;
 const box = (art, html) => `<div class="box ${art}">${html}</div>`;
 const satz = () => SAETZE[$("satzwahl").value][0];
 
@@ -131,7 +138,7 @@ const istIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfo
   let h = "<h2>Dein Gerät</h2>";
   h += window.isSecureContext ? box("ok", "✅ Sichere Verbindung (HTTPS) – Mikrofon ist erlaubt.") : box("fehler", "❌ Keine HTTPS-Verbindung – Mikrofon funktioniert so nicht.");
   if (standalone) h += box("warn", "⚠️ Du nutzt die Seite als Homescreen-App. Auf dem iPhone klappt die Spracherkennung dort oft nicht. Teste bitte auch direkt in Safari.");
-  else if (istIOS) h += box("ok", "✅ Geöffnet in Safari (empfohlen für den Test).");
+  else if (istIOS) h += box("warn", "ℹ️ Bitte direkt in Safari öffnen – nicht aus der Claude- oder GitHub-App heraus (dort steht oben links „◀ Claude“). Sonst fragt die Seite oft nicht nach dem Mikrofon. Tipp: Link kopieren, Safari öffnen, einfügen.");
   $("umgebung").innerHTML = h;
 })();
 
@@ -147,11 +154,14 @@ function ladeStimmen() {
   if (!("speechSynthesis" in window)) { $("stimmenInfo").innerHTML = box("fehler", "❌ Dein Browser hat keine Sprachausgabe."); return; }
   const alle = speechSynthesis.getVoices();
   stimmen = alle.filter(passend).sort((a, b) => (b.lang.startsWith("hr") - a.lang.startsWith("hr")));
-  log.stimmen = alle.filter(passend).map(v => `${v.name} | ${v.lang} | lokal:${v.localService}`);
+  log.stimmen = alle.filter(passend).map(v => `${v.name} | ${v.lang} | ${v.voiceURI} | lokal:${v.localService}`);
   log.stimmenGesamt = alle.length;
   const w = $("stimmenwahl"); w.innerHTML = "";
-  stimmen.forEach((v, i) => w.add(new Option(`${v.name} (${v.lang})`, i)));
+  const alteWahl = w.dataset.wahl;
+  stimmen.forEach((v, i) => w.add(new Option(`${i + 1}. ${v.name} (${v.lang})${/enhanced|premium/i.test(v.voiceURI) ? " – Erweitert" : ""}`, i)));
   w.add(new Option("Systemstandard mit lang=hr-HR", "std"));
+  if (alteWahl && [...w.options].some(o => o.value === alteWahl)) w.value = alteWahl;
+  w.onchange = () => w.dataset.wahl = w.value;
   const hr = stimmen.filter(v => v.lang.toLowerCase().startsWith("hr"));
   $("stimmenInfo").innerHTML = hr.length
     ? box("ok", `✅ ${hr.length} kroatische Stimme(n) gefunden: ${hr.map(v => v.name).join(", ")}`)
@@ -177,7 +187,6 @@ $("vorlesen").onclick = () => sprich(satz(), 0.9);
 $("langsam").onclick = () => sprich(satz(), 0.55);
 
 // ---------- Spracherkennung ----------
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const norm = s => s.toLowerCase().replace(/[.,!?;:"„“]/g, "").trim();
 const ohneZeichen = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
 const FEHLER = {
@@ -264,12 +273,14 @@ $("beides").onclick = async () => { await sprich(satz(), 0.9); await new Promise
 
 // ---------- Bericht ----------
 function aktualisiereBericht() {
+  if (!bereit) return;
   $("bericht").value = JSON.stringify({
     geraet: navigator.userAgent, homescreenApp: standalone, https: window.isSecureContext,
     stimmenGesamt: log.stimmenGesamt, kroatischeStimmen: log.stimmen,
     spracherkennungVorhanden: !!SR, erkennung: log.erkennung.slice(-6), aufnahme: log.aufnahme.slice(-1), fehler: log.fehler.slice(-6),
   }, null, 1);
 }
+bereit = true;
 aktualisiereBericht();
 $("kopieren").onclick = async () => {
   aktualisiereBericht();
