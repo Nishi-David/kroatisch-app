@@ -212,8 +212,8 @@ async function sprich(text, rate) {
 }
 let dateiAudio = null;
 function spieleDatei(tempo) {
-  if (dateiAudio) dateiAudio.pause();
-  dateiAudio = new Audio(`audio/proben/${$("dateistimme").value}-${$("satzwahl").value}-${tempo}.mp3`);
+  dateiAudio = tonSpieler; dateiAudio.pause();
+  dateiAudio.src = `audio/proben/${$("dateistimme").value}-${$("satzwahl").value}-${tempo}.mp3`;
   dateiAudio.play().catch(e => log.fehler.push("Datei: " + e.name));
   log.dateistimme = $("dateistimme").value;
 }
@@ -331,7 +331,8 @@ $("aufnehmen").onclick = async () => {
     log.fehler.push("Aufnahme: " + err.name); aktualisiereBericht();
   }
 };
-const spieleAufnahme = () => new Promise(res => { const a = new Audio(audioUrl); a.onended = res; a.onerror = res; a.play().catch(res); });
+const tonSpieler = new Audio(); // ein Element für alles (iOS-Freigabe)
+const spieleAufnahme = () => new Promise(res => { const a = tonSpieler; a.src = audioUrl; a.onended = res; a.onerror = res; a.play().catch(res); });
 $("abspielen").onclick = spieleAufnahme;
 $("vergleich").onclick = () => sprich(satz(), 0.9);
 $("beides").onclick = async () => { await sprich(satz(), 0.9); await new Promise(r => setTimeout(r, 400)); await spieleAufnahme(); };

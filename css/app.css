@@ -110,6 +110,7 @@ nav.unten a.an { color: var(--blau); }
 .wortchip { display: inline-block; padding: 4px 10px; margin: 3px; border-radius: 10px; font-weight: 800; }
 .wortchip.ja { background: #d6f5e3; color: #17663f; }
 .wortchip.nein { background: #fde8e7; color: #9b231c; }
+.wortchip.fast { background: #fff3dc; color: #7a4d00; }
 
 /* Dialog */
 .chat { display: flex; flex-direction: column; gap: 8px; }

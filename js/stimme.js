@@ -1,5 +1,5 @@
 // Vorlesen (Audiodateien, sonst Handy-Stimme), Spracherkennung, eigene Aufnahme.
-import { normal, ohneZeichen } from "./pruefen.js";
+import { normal, ohneZeichen, abstand } from "./pruefen.js";
 
 let audioKarte = {};
 export async function ladeAudioKarte() {
@@ -7,22 +7,36 @@ export async function ladeAudioKarte() {
 }
 export const hatAudio = text => !!audioKarte[text.trim()];
 
-let laufend = null, aktuelleU = null;
+// Ein einziger Abspieler für alles: iOS erlaubt Ton nur nach Antippen – ein einmal
+// freigegebenes Element darf danach aber weitere Dateien abspielen (z. B. "Original, dann ich").
+const spieler = new Audio();
+spieler.preload = "auto";
+let aktuelleU = null, abspielEnde = null;
 export function stopp() {
-  if (laufend) { laufend.pause(); laufend = null; }
+  if (!spieler.paused) spieler.pause();
+  if (abspielEnde) { const f = abspielEnde; abspielEnde = null; f(); }
   if ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+}
+function spiele(url) {
+  stopp();
+  return new Promise(res => {
+    let fertig = false;
+    const ende = ok => { if (fertig) return; fertig = true; spieler.onended = spieler.onerror = null; abspielEnde = null; res(ok); };
+    abspielEnde = () => ende(true);
+    spieler.onended = () => ende(true);
+    spieler.onerror = () => ende(false);
+    spieler.src = url;
+    spieler.play().catch(() => ende(false));
+  });
 }
 
 export async function sprich(text, langsam = false) {
-  stopp();
   const datei = audioKarte[text.trim()];
   if (datei) {
-    return new Promise(res => {
-      const a = new Audio(`audio/v/${datei}-${langsam ? "l" : "n"}.mp3`);
-      laufend = a; a.onended = res; a.onerror = () => { laufend = null; res(sprichTTS(text, langsam)); };
-      a.play().catch(() => res());
-    });
+    const ok = await spiele(`audio/v/${datei}-${langsam ? "l" : "n"}.mp3`);
+    if (ok) return;
   }
+  stopp();
   return sprichTTS(text, langsam);
 }
 
@@ -61,7 +75,7 @@ export function erkenne({ zielWoerter = [], beiZwischenstand = () => {} } = {}) 
     const r = new SR();
     r.lang = "hr-HR"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
     let texte = [], fehler = null, stille = null, fertig = false;
-    const ziel = zielWoerter.map(w => ohneZeichen(normal(w))).filter(Boolean);
+    const ziel = zielWoerter.filter(w => normal(w));
     const ende = () => { if (fertig) return; fertig = true; clearTimeout(stille); clearTimeout(grenze); aktiv = null; res({ texte, fehler }); };
     const stoppen = () => { try { r.stop(); } catch {} setTimeout(() => { try { r.abort(); } catch {} ende(); }, 1500); };
     aktiv = { stoppen };
@@ -71,8 +85,8 @@ export function erkenne({ zielWoerter = [], beiZwischenstand = () => {} } = {}) 
       beiZwischenstand(texte[0]);
       clearTimeout(stille);
       if (erg.isFinal) return;
-      const gehoert = new Set(normal(texte.join(" ")).split(" ").map(ohneZeichen));
-      if (ziel.length && ziel.every(w => gehoert.has(w))) stoppen();
+      const gehoert = gehoerteWoerter(texte);
+      if (ziel.length && ziel.every(w => vergleicheWort(w, gehoert) !== "nein")) stoppen();
       else stille = setTimeout(stoppen, 1500);
     };
     r.onerror = e => { if (e.error !== "aborted") fehler = e.error; };
@@ -83,10 +97,25 @@ export function erkenne({ zielWoerter = [], beiZwischenstand = () => {} } = {}) 
 }
 export const erkenntGerade = () => !!aktiv;
 
-// Welche Zielwörter kamen in der Erkennung vor?
+// Lautschlüssel: gleicht typische Schreibvarianten der Diktierfunktion an
+// (ohne Häkchen, lj→l, nj→n, ije/je→e), z. B. "ljubav"≈"lubav", "Njemačka"≈"Nemačka".
+const lautSchluessel = w => ohneZeichen(normal(w)).replace(/lj/g, "l").replace(/nj/g, "n").replace(/ije/g, "e").replace(/je/g, "e");
+function gehoerteWoerter(texte) {
+  const w = texte.flatMap(t => normal(t).split(" ")).filter(Boolean);
+  const paare = texte.flatMap(t => { const x = normal(t).split(" "); return x.slice(1).map((v, i) => x[i] + v); });
+  return [...new Set([...w, ...paare].map(lautSchluessel))];
+}
+function vergleicheWort(wort, gehoert) {
+  const z = lautSchluessel(wort);
+  if (!z) return "ja";
+  if (gehoert.includes(z)) return "ja";
+  const toleranz = z.length <= 3 ? 0 : z.length <= 6 ? 1 : 2;
+  return gehoert.some(g => abstand(z, g) <= toleranz) ? "fast" : "nein";
+}
+// Welche Zielwörter kamen in der Erkennung vor? stufe: "ja" | "fast" | "nein"
 export function markiereWoerter(ziel, texte) {
-  const gehoert = new Set(texte.flatMap(t => normal(t).split(" ")).map(ohneZeichen));
-  return ziel.split(/\s+/).map(w => ({ wort: w, ok: gehoert.has(ohneZeichen(normal(w))) }));
+  const gehoert = gehoerteWoerter(texte);
+  return ziel.split(/\s+/).filter(w => normal(w)).map(w => ({ wort: w, stufe: vergleicheWort(w, gehoert) }));
 }
 
 // ---------- Eigene Aufnahme ----------
@@ -111,9 +140,5 @@ export async function aufnahmeUmschalten(beiFertig) {
   return true;
 }
 export function spieleAufnahme() {
-  return new Promise(res => {
-    if (!aufnahmeUrl) return res();
-    stopp(); const a = new Audio(aufnahmeUrl); laufend = a;
-    a.onended = res; a.onerror = res; a.play().catch(res);
-  });
+  return aufnahmeUrl ? spiele(aufnahmeUrl) : Promise.resolve();
 }

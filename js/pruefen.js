@@ -63,7 +63,7 @@ function alsRegex(norm) {
   return new RegExp("^" + teile.join("([\\p{L}]+(?: [\\p{L}]+)?)") + "$", "u");
 }
 
-function abstand(a, b) {
+export function abstand(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;

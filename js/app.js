@@ -317,10 +317,17 @@ function sprechSchritt(zustand, s) {
     if (!erg) return;
     if (erg.fehler && !erg.texte.length) { $("#woerter").innerHTML = `<div class="rueck schlecht">❌ ${esc(S.FEHLER[erg.fehler] || erg.fehler)}</div>`; return; }
     const m = S.markiereWoerter(s.hr, erg.texte);
-    const alle = m.every(x => x.ok);
-    $("#woerter").innerHTML = m.map(x => `<span class="wortchip ${x.ok ? "ja" : "nein"}">${x.ok ? "✓" : "✗"} ${esc(x.wort)}</span>`).join("")
-      + `<div class="hinweis">${alle ? "🎉 Alles verstanden!" : "Rot = nicht verstanden. Hör dir das Wort langsam an und versuch es nochmal."}</div>`;
+    const alle = m.every(x => x.stufe !== "nein"), exakt = m.every(x => x.stufe === "ja");
+    const symbol = { ja: "✓", fast: "≈", nein: "✗" };
+    const gehoert = erg.texte.length ? `<div class="hinweis">Gehört wurde: „${esc(erg.texte[0])}“</div>` : "";
+    $("#woerter").innerHTML = m.map(x => `<span class="wortchip ${x.stufe}">${symbol[x.stufe]} ${esc(x.wort)}</span>`).join("") + gehoert
+      + `<div class="hinweis">${exakt ? "🎉 Alles verstanden!"
+        : alle ? "🎉 Verstanden! ≈ heißt: Die Erkennung hat eine ähnliche Schreibweise notiert – das ist normal."
+        : "Rot = nicht verstanden. Hör dir das Wort langsam an und versuch es nochmal.<br>💡 Einzelne Wörter sind für die Erkennung schwer, weil der Satzzusammenhang fehlt. Wenn eine Muttersprachlerin sagt, dass es passt, ist es richtig."}</div>`
+      + (alle ? "" : `<button class="btn hell klein" id="selbst">👍 Ich habe es richtig gesagt</button>`);
     if (alle) D.aktivHeute(2);
+    const sb = $("#selbst");
+    if (sb) sb.onclick = () => { D.aktivHeute(2); sb.outerHTML = `<div class="rueck gut">👍 Notiert. Weiter so!</div>`; };
   };
   const ak = $("#aufnahme");
   if (ak) ak.onclick = async () => {
@@ -330,7 +337,7 @@ function sprechSchritt(zustand, s) {
     } catch (e) { toast("Kein Mikrofon-Zugriff: " + e.name); }
   };
   const vg = $("#vergleich");
-  if (vg) vg.onclick = async () => { await S.sprich(s.hr); await new Promise(r => setTimeout(r, 400)); await S.spieleAufnahme(); };
+  if (vg) vg.onclick = async () => { await S.sprich(s.hr); await new Promise(r => setTimeout(r, 300)); await S.spieleAufnahme(); };
   weiterKnopf(zustand);
 }
 
