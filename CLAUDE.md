@@ -30,7 +30,7 @@ Repository ist öffentlich: **keine persönlichen Angaben** in Dateien.
 ## iPhone-Erkenntnisse
 - Spracherkennung hr-HR geht in Safari, nicht im In-App-Browser; als Homescreen-App oft nicht. iOS liefert kein `isFinal` → Stopp bei allen Zielwörtern oder 1,5 s Stille.
 - Service Worker liefert Audio mit 206-Teilantworten (Safari braucht Range).
-- Nur EIN gemeinsames Audio-Element (`spieler` in js/stimme.js): iOS blockiert `play()` neuer Elemente ohne direktes Antippen (z. B. „Original, dann ich“).
+- Nur EIN gemeinsames Audio-Element (`spieler` in js/stimme.js). „Original, dann ich“ läuft über Web Audio (`vergleiche()`): beide Puffer werden im Klick eingeplant; `navigator.audioSession.type` nach Aufnahme auf "playback". Version unter „Mehr“ (js/version.js, von bauen.py).
 - Diktierfunktion schreibt Einzelwörter oft abweichend (lubav, Nemačka) → Nachsprechen vergleicht unscharf (Lautschlüssel lj→l, nj→n, ije/je→e, + Tippabstand) und zeigt „≈“ und das Gehörte; Knopf „Ich habe es richtig gesagt“.
 
 ## Inhaltsregeln

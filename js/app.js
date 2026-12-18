@@ -1,5 +1,6 @@
 import * as D from "./daten.js";
 import * as S from "./stimme.js";
+import { VERSION } from "./version.js";
 import { pruefe, loesungsListe, markiereUnterschiede } from "./pruefen.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -305,7 +306,8 @@ function sprechSchritt(zustand, s) {
     ${S.kannErkennen ? `<button class="btn gruen" id="nachsprechen">🎤 Nachsprechen</button>` : `<p class="hinweis">Spracherkennung geht nur in Safari mit Internet. Sprich trotzdem laut nach!</p>`}
     <div id="woerter" class="woerter-markiert"></div>
     <p class="hinweis">Die Erkennung prüft nur, ob man dich <b>versteht</b> – nicht deinen Akzent. Vergleiche dafür deine Aufnahme:</p>
-    ${S.kannAufnehmen ? `<div class="reihe"><button class="btn hell" id="aufnahme">⏺ Aufnehmen</button><button class="btn hell" id="vergleich" disabled>🔁 Original, dann ich</button></div>` : ""}`,
+    ${S.kannAufnehmen ? `<div class="reihe"><button class="btn hell" id="aufnahme">⏺ Aufnehmen</button><button class="btn hell" id="nurIch" disabled>▶︎ Nur ich</button></div>
+      <button class="btn hell" id="vergleich" disabled>🔁 Original, dann ich</button>` : ""}`,
     "Sprich nach");
   S.sprich(s.hr);
   const nk = $("#nachsprechen");
@@ -332,12 +334,14 @@ function sprechSchritt(zustand, s) {
   const ak = $("#aufnahme");
   if (ak) ak.onclick = async () => {
     try {
-      const laeuft = await S.aufnahmeUmschalten(() => { ak.textContent = "⏺ Neu aufnehmen"; ak.classList.remove("pulsiert"); $("#vergleich").disabled = false; });
+      const laeuft = await S.aufnahmeUmschalten(() => { ak.textContent = "⏺ Neu aufnehmen"; ak.classList.remove("pulsiert"); $("#vergleich").disabled = false; $("#nurIch").disabled = false; });
       if (laeuft) { ak.textContent = "⏹ Stopp"; ak.classList.add("pulsiert"); }
     } catch (e) { toast("Kein Mikrofon-Zugriff: " + e.name); }
   };
   const vg = $("#vergleich");
-  if (vg) vg.onclick = async () => { await S.sprich(s.hr); await new Promise(r => setTimeout(r, 300)); await S.spieleAufnahme(); };
+  if (vg) vg.onclick = () => S.vergleiche(s.hr).catch(e => toast("Abspielen fehlgeschlagen: " + e.message));
+  const ni = $("#nurIch");
+  if (ni) ni.onclick = () => S.spieleAufnahme().catch(e => toast("Abspielen fehlgeschlagen: " + e.message));
   weiterKnopf(zustand);
 }
 
@@ -501,7 +505,8 @@ function mehrSeite() {
       <p class="hinweis">Nutze die App in <b>Safari</b> – als Homescreen-App funktioniert auf dem iPhone die Spracherkennung oft nicht. Vorlesen und Lektionen funktionieren auch offline.</p>
       <a class="btn hell" href="test.html">Mikrofon- &amp; Stimmen-Test</a>
       <p class="hinweis">Stimme der Audiodateien: „Vesna“ (Microsoft-Neuralstimme, bosnisch), einmalig mit edge-tts erzeugt.</p>
-      <p class="hinweis" id="offline">Offline-Speicher: wird geprüft …</p></div>
+      <p class="hinweis" id="offline">Offline-Speicher: wird geprüft …</p>
+      <p class="hinweis">App-Version: <b>${VERSION}</b></p></div>
     <div class="karte"><button class="btn rot" id="reset">Lernstand löschen</button></div>
   </main>${navLeiste()}`;
   $("#export").onclick = D.exportieren;

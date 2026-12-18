@@ -119,8 +119,11 @@ async def main():
         dateien += sorted(glob.glob(muster))
     h = hashlib.sha1()
     for d in dateien[1:]:
+        if d == "js/version.js": continue
         h.update(d.encode()); h.update(open(d, "rb").read())
     json.dump(dateien, open("dateien.json", "w"), indent=0)
+    datum = __import__("datetime").date.today().strftime("%d.%m.%Y")
+    open("js/version.js", "w").write(f'export const VERSION = "{datum} · {h.hexdigest()[:6]}";\n')
     sw = open("sw.js", encoding="utf-8").read()
     sw = re.sub(r'const VERSION = "[^"]*";', f'const VERSION = "{h.hexdigest()[:10]}";', sw)
     open("sw.js", "w", encoding="utf-8").write(sw)

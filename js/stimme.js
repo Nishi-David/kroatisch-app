@@ -14,6 +14,7 @@ spieler.preload = "auto";
 let aktuelleU = null, abspielEnde = null;
 export function stopp() {
   if (!spieler.paused) spieler.pause();
+  if (typeof stoppeWebAudio === "function") stoppeWebAudio();
   if (abspielEnde) { const f = abspielEnde; abspielEnde = null; f(); }
   if ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }
@@ -119,12 +120,16 @@ export function markiereWoerter(ziel, texte) {
 }
 
 // ---------- Eigene Aufnahme ----------
-let rec = null, strom = null;
+let rec = null, strom = null, aufnahmeBlob = null;
 export let aufnahmeUrl = null;
 export const kannAufnehmen = !!(window.MediaRecorder && navigator.mediaDevices);
+// iOS: Tonsitzung umschalten, damit nach der Aufnahme wieder über den Lautsprecher abgespielt wird
+const tonsitzung = typ => { try { if (navigator.audioSession) navigator.audioSession.type = typ; } catch {} };
+
 export async function aufnahmeUmschalten(beiFertig) {
   if (rec && rec.state === "recording") { rec.stop(); return false; }
-  stopp();
+  stopp(); stoppeWebAudio();
+  tonsitzung("play-and-record");
   strom = await navigator.mediaDevices.getUserMedia({ audio: true });
   const typ = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
   rec = new MediaRecorder(strom, typ ? { mimeType: typ } : {});
@@ -132,13 +137,58 @@ export async function aufnahmeUmschalten(beiFertig) {
   rec.ondataavailable = e => e.data.size && stuecke.push(e.data);
   rec.onstop = () => {
     strom.getTracks().forEach(t => t.stop());
+    tonsitzung("playback");
     if (aufnahmeUrl) URL.revokeObjectURL(aufnahmeUrl);
-    aufnahmeUrl = URL.createObjectURL(new Blob(stuecke, { type: rec.mimeType }));
+    aufnahmeBlob = new Blob(stuecke, { type: rec.mimeType });
+    aufnahmeUrl = URL.createObjectURL(aufnahmeBlob);
     beiFertig(aufnahmeUrl);
   };
   rec.start();
   return true;
 }
-export function spieleAufnahme() {
-  return aufnahmeUrl ? spiele(aufnahmeUrl) : Promise.resolve();
+
+// ---------- Vergleich über Web Audio ----------
+// Beide Teile werden beim Antippen gemeinsam eingeplant – iOS muss danach nichts mehr freigeben.
+let ctx = null, quellen = [];
+function audioKontext() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  return ctx;
 }
+function stoppeWebAudio() { quellen.forEach(q => { try { q.stop(); } catch {} }); quellen = []; }
+function dekodiere(daten) {
+  const c = audioKontext();
+  return new Promise((res, rej) => c.decodeAudioData(daten, res, rej));
+}
+async function puffer(quelle) {
+  const daten = quelle instanceof Blob ? await quelle.arrayBuffer() : await (await fetch(quelle)).arrayBuffer();
+  return dekodiere(daten);
+}
+function spielePuffer(liste, pause = 0.35) {
+  const c = audioKontext();
+  stoppeWebAudio();
+  let t = c.currentTime + 0.05;
+  for (const b of liste) {
+    const q = c.createBufferSource(); q.buffer = b; q.connect(c.destination); q.start(t);
+    quellen.push(q); t += b.duration + pause;
+  }
+  return new Promise(res => setTimeout(res, (t - c.currentTime) * 1000));
+}
+
+// MUSS direkt im Klick aufgerufen werden (vor jedem await), damit iOS den Ton freigibt.
+export function vergleiche(text, nurIch = false) {
+  const c = audioKontext();
+  c.resume();
+  tonsitzung("playback");
+  stopp();
+  const datei = audioKarte[text.trim()];
+  return (async () => {
+    if (!aufnahmeBlob) return;
+    const teile = [];
+    if (!nurIch && datei) teile.push(puffer(`audio/v/${datei}-n.mp3`));
+    teile.push(puffer(aufnahmeBlob));
+    const b = await Promise.all(teile);
+    if (!nurIch && !datei) await sprichTTS(text, false);
+    await spielePuffer(b);
+  })();
+}
+export function spieleAufnahme() { return vergleiche("", true); }
