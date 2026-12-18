@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#2b6fd6"/>
+  <path d="M0 360 Q128 320 256 360 T512 360 V512 H0Z" fill="#1f5bb8"/>
+  <path d="M0 400 Q128 370 256 400 T512 400 V512 H0Z" fill="#174a99"/>
+  <circle cx="256" cy="200" r="120" fill="#fff"/>
+  <text x="256" y="250" font-family="Arial Rounded MT Bold, Arial, sans-serif" font-size="150" font-weight="bold" text-anchor="middle" fill="#e8453c">Ć</text>
+</svg>

@@ -1,0 +1,8 @@
+{
+  "lektionen": [
+    { "id": "00-alphabet", "titel": "Alphabet & Aussprache", "icon": "🔤", "farbe": "#8a5cf6" },
+    { "id": "01-begruessen", "titel": "Begrüßen", "icon": "👋", "farbe": "#2b6fd6" },
+    { "id": "02-vorstellen", "titel": "Sich vorstellen", "icon": "🙋", "farbe": "#e8453c" },
+    { "id": "03-alltag", "titel": "Im Café: erste Alltagswörter", "icon": "☕", "farbe": "#22b07d" }
+  ]
+}

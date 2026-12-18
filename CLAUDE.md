@@ -1,23 +1,43 @@
 # Kroatisch-Lern-App
 
-Statische Web-App (HTML/CSS/JS, kein Build), gehostet über GitHub Pages. Oberfläche Deutsch, Mobile zuerst (iPhone/Safari).
-Repository ist öffentlich: keine persönlichen Angaben in Dateien.
+Statische Web-App (HTML/CSS/JS-Module, kein Build-Framework), gehostet über GitHub Pages:
+https://nishi-david.github.io/kroatisch-app/ – Oberfläche Deutsch, Mobile zuerst (iPhone/Safari).
+Repository ist öffentlich: **keine persönlichen Angaben** in Dateien.
 
 ## Stand
-- Schritt 2: `test.html` – Stimmen-Test, Spracherkennung, Aufnahme-Vergleich. Getestet auf iPhone/Safari (iOS 27):
-  - Spracherkennung hr-HR funktioniert in Safari (nicht im In-App-Browser). iOS liefert kein `isFinal` → früh stoppen, wenn alle Zielwörter erkannt oder 1,5 s keine neuen Ergebnisse.
-  - Sprachausgabe: Lana (compact) klingt roboterhaft → Audiodateien mit edge-tts (Stimmen hr-HR-Gabrijela/Srecko, bs-BA-Vesna/Goran). Erzeugen: `edge-tts --proxy "$HTTPS_PROXY" --voice … --rate=-35% …` mit `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt`. Hörproben in `audio/proben/`. Stimmwahl offen. Lana bleibt Notlösung für nicht vertonte Texte.
-  - Aufnahme: MediaRecorder `audio/mp4` ok.
-- `index.html` leitet vorerst auf den Test weiter.
+- Fertig: Lernpfad, Streak/XP, „heute fällig“, Spaced Repetition (Leitner, Fächer 1–7: 1,2,4,8,16,35,70 Tage),
+  Übungsablauf, Wörterliste, Prüfliste für Muttersprachler, Export/Import, Offline (Service Worker), Kalender-Erinnerung 15:00.
+- Lektionen: `00-alphabet`, `01-begruessen`, `02-vorstellen` (biti, Platz-2-Regel, Verneinung, Fragen, Nijemac/Nijemka), `03-alltag` (Café, Genus, Adjektiv-Kongruenz).
+- Nutzer will weitere Lektionen erst auf Nachfrage.
 
-## Nächste Schritte
-1. Testergebnis auswerten → Entscheidung: Handy-Stimme oder vorab erzeugte Audiodateien.
-2. App-Gerüst: Lernpfad, Streak, „heute fällig“, Spaced Repetition, Export/Import, Service Worker (offline).
-3. Alphabet & Aussprache, dann 3 Lektionen (je eine JSON-Datei in `lektionen/`).
-4. Kalender-Erinnerung (.ics), täglich 15:00.
+## Aufbau
+- `index.html`, `css/app.css`, `js/app.js` (Ansichten + Übungen), `js/daten.js` (Lernstand in localStorage `kroatisch-v1`, SRS, Streak),
+  `js/stimme.js` (Audio/TTS, Spracherkennung, Aufnahme), `js/pruefen.js` (Antwortprüfung).
+- `lektionen/index.json` (Reihenfolge) + eine JSON-Datei pro Lektion: `woerter` (hr, std, de, notiz, split, unsicher, akzeptiert, beispiele),
+  `schritte` (Typen: info, grammatik, alphabet, neu, hoeren, schreiben, sprechen, dialog), `pruefliste`, `videos`.
+- Lösungsmuster: `(optional)`, `[a|b]`, `{name}`. Kurzformen (sam/si/je/smo/ste/su/se) am Satzanfang werden automatisch verworfen.
+- Grammatik-HTML: Klassen `end m|f|n|v` (farbige Endungen), `slots`/`slot s1|s2|s3`, `box-regional`, `box-warn`, `opt`, `falsch-bsp`; Vorlese-Knopf: `<button class='laut' data-sag='…'>🔊</button>`.
+- `test.html`: Stimmen-/Mikrofon-Test (Hörproben in `audio/proben/`).
+- `erinnerung.ics`: täglicher Termin 15:00 Europe/Berlin.
+
+## Audio & Bauen
+- Stimme: `bs-BA-VesnaNeural` (edge-tts), normal + langsam (-35 %). Lana (iOS) klingt roboterhaft, nur Notlösung.
+- **Nach jeder Inhaltsänderung:** `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt python3 tools/bauen.py`
+  → erzeugt fehlende Audios (`audio/v/`), `audio/index.json`, `dateien.json` und neue `VERSION` in `sw.js`.
+  Cloud-Umgebung „kroatisch-app“ erlaubt `speech.platform.bing.com`.
+- Vertont werden: Wörter, Beispiele, hr-Texte der Schritte, `data-sag` im HTML, Dialogzeilen und Lösungen (alle Varianten, wenn ≤ 8, sonst die erste je Muster).
+
+## iPhone-Erkenntnisse
+- Spracherkennung hr-HR geht in Safari, nicht im In-App-Browser; als Homescreen-App oft nicht. iOS liefert kein `isFinal` → Stopp bei allen Zielwörtern oder 1,5 s Stille.
+- Service Worker liefert Audio mit 206-Teilantworten (Safari braucht Range).
 
 ## Inhaltsregeln
-- Alltagsform zuerst, Standardform klein daneben; beide zählen als richtig.
-- Unsichere Dialektformen markieren (`unsicher: true`) und in einer Prüfliste sammeln.
-- Männliche und weibliche Formen beide lehren.
-- Fehler: erst Hinweis, Lösung beim 2. Versuch oder auf Knopfdruck. Fehlende Diakritika = „fast richtig“.
+- Alltagsform zuerst, Standardform klein (`std`); beide zählen als richtig. Grammatik am Standard erklären.
+- Fokus Herzegowina/Mostar, Split-Hinweise in `split`. Stadt Mostar: ijekavisch/ikavisch nicht belegt → `unsicher`.
+- Unsichere Formen markieren (`unsicher` bzw. `pruefliste`), nicht raten. Männliche und weibliche Formen lehren.
+- Jede Lektion nutzt nur bereits gelernte Wörter/Regeln. Fehler: erst Hinweis, Lösung beim 2. Versuch oder per Knopf.
+- Videos nur mit per Websuche geprüften Links.
+
+## Nächste Schritte
+1. Rückmeldung vom Handy-Test einarbeiten; Prüfliste (unsichere Formen) mit Muttersprachlerin klären und Lektionen anpassen.
+2. Weitere Lektionen nur auf Nachfrage (Ideen: Zahlen, Familie, Akkusativ „Jednu kavu, molim“, Verben im Präsens).
