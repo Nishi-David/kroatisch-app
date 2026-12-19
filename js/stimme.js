@@ -19,6 +19,9 @@ function audioKontext() {
 }
 // Beim allerersten Antippen Ton freischalten (iOS)
 const freischalten = () => {
+  // iOS: Web Audio ist im Lautlos-Modus stumm. Nach der ersten Mikrofon-Nutzung schaltet iOS
+  // in "play-and-record" – dann geht beides. Diesen Zustand stellen wir gleich zu Beginn her.
+  try { if (navigator.audioSession && navigator.audioSession.type === "auto") navigator.audioSession.type = "play-and-record"; } catch {}
   const c = audioKontext();
   const q = c.createBufferSource(); q.buffer = c.createBuffer(1, 1, 22050); q.connect(c.destination); q.start(0);
 };

@@ -39,6 +39,8 @@ Repository ist öffentlich: **keine persönlichen Angaben** in Dateien.
 - Unsichere Formen markieren (`unsicher` bzw. `pruefliste`), nicht raten. Männliche und weibliche Formen lehren.
 - Jede Lektion nutzt nur bereits gelernte Wörter/Regeln. Fehler: erst Hinweis, Lösung beim 2. Versuch oder per Knopf.
 - Videos nur mit per Websuche geprüften Links.
+- Jedes kroatische Wort in Übungen mit deutscher Bedeutung zeigen (`de` auch bei hoeren/Diktat-Schritten) – Vokabeln lernen sich nebenbei.
+- iOS: beim ersten Antippen `navigator.audioSession.type = "play-and-record"` (Web Audio sonst im Lautlos-Modus stumm).
 
 ## Nächste Schritte
 1. Rückmeldung vom Handy-Test einarbeiten; Prüfliste (unsichere Formen) mit Muttersprachlerin klären und Lektionen anpassen.

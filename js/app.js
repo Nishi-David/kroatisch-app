@@ -183,6 +183,7 @@ function hoerenSchritt(zustand, s) {
   rahmen(zustand, `<div class="karte mitte">
       <button class="riesen-laut" data-sag="${esc(s.hr)}">🔊</button>
       <button class="laut klein" data-sag="${esc(s.hr)}" data-langsam>🐢 langsam</button>
+      ${s.de ? `<p class="bedeutung">Bedeutung: <b>${esc(s.de)}</b></p>` : ""}
     </div>
     <div class="optionen">${opts.map((x, i) => `<button class="option" data-i="${i}">${esc(x.o)}</button>`).join("")}</div>
     <div id="rueck"></div>`, s.frage || "Was hörst du?");
@@ -252,6 +253,7 @@ function eingabeBinden(s, ziel, fertig) {
     $("#rueck", ziel).innerHTML = `<div class="rueck ${klasse}">${kopfzeile}
       <div class="loesung">${lautKnoepfe(text.replace(/…/g, ""))} <b>${klasse === "mittel" && s._fastHtml ? s._fastHtml : esc(text)}</b></div>
       ${andere.length ? `<div class="auch">Auch richtig: ${andere.join(" · ")}</div>` : ""}
+      ${s.audio && s.de ? `<div class="erkl">📖 ${esc(text)} = ${esc(s.de)}</div>` : ""}
       ${s.erklaerung ? `<div class="erkl">${s.erklaerung}</div>` : ""}</div>`;
     S.sprich(text.replace(/…/g, ""));
     fertig({ gewusst, loesung: text });
@@ -286,7 +288,7 @@ function eingabeBinden(s, ziel, fertig) {
 
 function schreibSchritt(zustand, s) {
   const aufgabe = s.audio
-    ? `<div class="karte mitte"><button class="riesen-laut" data-sag="${esc(s.hr)}">🔊</button><button class="laut klein" data-sag="${esc(s.hr)}" data-langsam>🐢 langsam</button><p class="hinweis">Schreib auf, was du hörst.</p></div>`
+    ? `<div class="karte mitte"><button class="riesen-laut" data-sag="${esc(s.hr)}">🔊</button><button class="laut klein" data-sag="${esc(s.hr)}" data-langsam>🐢 langsam</button>${s.de ? `<p class="bedeutung">Bedeutung: <b>${esc(s.de)}</b></p>` : ""}<p class="hinweis">Schreib auf, was du hörst.</p></div>`
     : `<div class="karte aufgabe-karte"><div class="de-gross">${esc(s.de)}</div>${s.tipp ? `<div class="hinweis">${s.tipp}</div>` : ""}</div>`;
   rahmen(zustand, aufgabe + eingabeHtml(), s.audio ? "Diktat" : "Sag es auf Kroatisch");
   if (s.audio) S.sprich(s.hr);
