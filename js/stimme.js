@@ -7,35 +7,64 @@ export async function ladeAudioKarte() {
 }
 export const hatAudio = text => !!audioKarte[text.trim()];
 
-// Ein einziger Abspieler für alles: iOS erlaubt Ton nur nach Antippen – ein einmal
-// freigegebenes Element darf danach aber weitere Dateien abspielen (z. B. "Original, dann ich").
-const spieler = new Audio();
-spieler.preload = "auto";
-let aktuelleU = null, abspielEnde = null;
+// ALLE Töne laufen über Web Audio (AudioContext), nicht über <audio>-Elemente:
+// Auf dem iPhone legt ein abgespieltes <audio>-Element die Spracherkennung danach
+// stumm lahm (WebKit-Fehler 317741/321436). Mit Web Audio funktionieren beide nebeneinander.
+let ctx = null, quellen = [], aktuelleU = null, spielEnde = null;
+const pufferCache = new Map();
+function audioKontext() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  return ctx;
+}
+// Beim allerersten Antippen Ton freischalten (iOS)
+const freischalten = () => {
+  const c = audioKontext();
+  const q = c.createBufferSource(); q.buffer = c.createBuffer(1, 1, 22050); q.connect(c.destination); q.start(0);
+};
+document.addEventListener("touchend", freischalten, { once: true, capture: true });
+document.addEventListener("click", freischalten, { once: true, capture: true });
+
+function stoppeWebAudio() {
+  quellen.forEach(q => { try { q.stop(); } catch {} }); quellen = [];
+  if (spielEnde) { const f = spielEnde; spielEnde = null; f(); }
+}
 export function stopp() {
-  if (!spieler.paused) spieler.pause();
-  if (typeof stoppeWebAudio === "function") stoppeWebAudio();
-  if (abspielEnde) { const f = abspielEnde; abspielEnde = null; f(); }
+  stoppeWebAudio();
   if ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }
-function spiele(url) {
+function dekodiere(daten) {
+  const c = audioKontext();
+  return new Promise((res, rej) => c.decodeAudioData(daten, res, rej));
+}
+async function puffer(quelle) {
+  if (typeof quelle === "string" && pufferCache.has(quelle)) return pufferCache.get(quelle);
+  const daten = quelle instanceof Blob ? await quelle.arrayBuffer() : await (await fetch(quelle)).arrayBuffer();
+  const b = await dekodiere(daten);
+  if (typeof quelle === "string") { pufferCache.set(quelle, b); if (pufferCache.size > 60) pufferCache.delete(pufferCache.keys().next().value); }
+  return b;
+}
+function spielePuffer(liste, pause = 0.35) {
+  const c = audioKontext();
   stopp();
+  let t = c.currentTime + 0.05;
+  for (const b of liste) {
+    const q = c.createBufferSource(); q.buffer = b; q.connect(c.destination); q.start(t);
+    quellen.push(q); t += b.duration + pause;
+  }
   return new Promise(res => {
-    let fertig = false;
-    const ende = ok => { if (fertig) return; fertig = true; spieler.onended = spieler.onerror = null; abspielEnde = null; res(ok); };
-    abspielEnde = () => ende(true);
-    spieler.onended = () => ende(true);
-    spieler.onerror = () => ende(false);
-    spieler.src = url;
-    spieler.play().catch(() => ende(false));
+    const timer = setTimeout(() => { spielEnde = null; res(); }, (t - c.currentTime) * 1000);
+    spielEnde = () => { clearTimeout(timer); res(); };
   });
 }
 
+// Darf direkt im Klick aufgerufen werden: audioKontext() wird vor jedem await geweckt.
 export async function sprich(text, langsam = false) {
+  audioKontext();
   const datei = audioKarte[text.trim()];
   if (datei) {
-    const ok = await spiele(`audio/v/${datei}-${langsam ? "l" : "n"}.mp3`);
-    if (ok) return;
+    try { return await spielePuffer([await puffer(`audio/v/${datei}-${langsam ? "l" : "n"}.mp3`)]); }
+    catch { /* weiter mit Handy-Stimme */ }
   }
   stopp();
   return sprichTTS(text, langsam);
@@ -79,7 +108,7 @@ export function erkenne({ zielWoerter = [], beiZwischenstand = () => {} } = {}) 
     const ziel = zielWoerter.filter(w => normal(w));
     const ende = () => { if (fertig) return; fertig = true; clearTimeout(stille); clearTimeout(grenze); aktiv = null; res({ texte, fehler }); };
     const stoppen = () => { try { r.stop(); } catch {} setTimeout(() => { try { r.abort(); } catch {} ende(); }, 1500); };
-    aktiv = { stoppen };
+    aktiv = { stoppen, abbrechen: () => { try { r.abort(); } catch {} ende(); } };
     r.onresult = e => {
       const erg = e.results[e.results.length - 1];
       texte = Array.from(erg).map(a => a.transcript);
@@ -123,13 +152,11 @@ export function markiereWoerter(ziel, texte) {
 let rec = null, strom = null, aufnahmeBlob = null;
 export let aufnahmeUrl = null;
 export const kannAufnehmen = !!(window.MediaRecorder && navigator.mediaDevices);
-// iOS: Tonsitzung umschalten, damit nach der Aufnahme wieder über den Lautsprecher abgespielt wird
-const tonsitzung = typ => { try { if (navigator.audioSession) navigator.audioSession.type = typ; } catch {} };
 
 export async function aufnahmeUmschalten(beiFertig) {
   if (rec && rec.state === "recording") { rec.stop(); return false; }
-  stopp(); stoppeWebAudio();
-  tonsitzung("play-and-record");
+  stopp();
+  if (aktiv) aktiv.abbrechen();
   strom = await navigator.mediaDevices.getUserMedia({ audio: true });
   const typ = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
   rec = new MediaRecorder(strom, typ ? { mimeType: typ } : {});
@@ -137,7 +164,6 @@ export async function aufnahmeUmschalten(beiFertig) {
   rec.ondataavailable = e => e.data.size && stuecke.push(e.data);
   rec.onstop = () => {
     strom.getTracks().forEach(t => t.stop());
-    tonsitzung("playback");
     if (aufnahmeUrl) URL.revokeObjectURL(aufnahmeUrl);
     aufnahmeBlob = new Blob(stuecke, { type: rec.mimeType });
     aufnahmeUrl = URL.createObjectURL(aufnahmeBlob);
@@ -147,38 +173,10 @@ export async function aufnahmeUmschalten(beiFertig) {
   return true;
 }
 
-// ---------- Vergleich über Web Audio ----------
-// Beide Teile werden beim Antippen gemeinsam eingeplant – iOS muss danach nichts mehr freigeben.
-let ctx = null, quellen = [];
-function audioKontext() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  return ctx;
-}
-function stoppeWebAudio() { quellen.forEach(q => { try { q.stop(); } catch {} }); quellen = []; }
-function dekodiere(daten) {
-  const c = audioKontext();
-  return new Promise((res, rej) => c.decodeAudioData(daten, res, rej));
-}
-async function puffer(quelle) {
-  const daten = quelle instanceof Blob ? await quelle.arrayBuffer() : await (await fetch(quelle)).arrayBuffer();
-  return dekodiere(daten);
-}
-function spielePuffer(liste, pause = 0.35) {
-  const c = audioKontext();
-  stoppeWebAudio();
-  let t = c.currentTime + 0.05;
-  for (const b of liste) {
-    const q = c.createBufferSource(); q.buffer = b; q.connect(c.destination); q.start(t);
-    quellen.push(q); t += b.duration + pause;
-  }
-  return new Promise(res => setTimeout(res, (t - c.currentTime) * 1000));
-}
-
+// ---------- Vergleich: Original, dann ich ----------
 // MUSS direkt im Klick aufgerufen werden (vor jedem await), damit iOS den Ton freigibt.
 export function vergleiche(text, nurIch = false) {
-  const c = audioKontext();
-  c.resume();
-  tonsitzung("playback");
+  audioKontext();
   stopp();
   const datei = audioKarte[text.trim()];
   return (async () => {

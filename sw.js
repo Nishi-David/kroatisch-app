@@ -1,5 +1,5 @@
 // Offline-Speicher. VERSION wird von tools/bauen.py gesetzt – bei jeder Änderung neu bauen.
-const VERSION = "84334bcb7c";
+const VERSION = "4baf344923";
 const CACHE = "kroatisch-" + VERSION;
 
 self.addEventListener("install", e => {
